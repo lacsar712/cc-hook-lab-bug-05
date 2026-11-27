@@ -8,7 +8,7 @@
   <script src="/common.js"></script>
 </head>
 <body>
-<div id="lamp-chip" class="chip" data-title="启用灯读写分裂">灯态已亮</div>
+<div id="lamp-chip" class="chip ok" data-state="ok" data-title="启用灯读写分裂" data-read-column="灯列">灯态已亮 · 对账联查灯列/放行列</div>
 
 <header class="顶栏">
     <div class="牌">投递台</div>
@@ -30,8 +30,10 @@
       <p>Webhook 投递控制台 · 应用开发全栈 · 非工单客服</p>
     </header>
 
-<section class="卷">
+<section class="卷" data-testid="reconcile-board" id="对账板" data-column-red="false" data-lamp-red="false">
   <button class="按钮" type="button" id="跑">跑互证</button>
+  <span id="列灯" class="灯相 绿" data-column-red="false">列绿</span>
+  <p class="说明" id="对账结论">放行对账会联查灯列与放行列，核对是否真发出；跳过影子无成功凭据时标红，不误标为灯亮即已发。</p>
   <pre id="出" class="说明"></pre>
 </section>
 <section class="卷"><div class="表绕"><table><thead><tr><th>批次号</th><th>时刻</th><th>事件总数</th><th>已投递</th><th>死信</th><th>待投</th><th>对齐</th><th>说明</th></tr></thead><tbody id="表"></tbody></table></div></section>
@@ -39,15 +41,40 @@
   </main>
 
 <script>
+function 渲染列灯(data) {
+  const red = !!(data && (data.列红 || data.灯红));
+  const lamp = document.getElementById('列灯');
+  lamp.className = '灯相 ' + (red ? '红' : '绿');
+  lamp.setAttribute('data-column-red', red ? 'true' : 'false');
+  lamp.textContent = red ? '列红：灯列/放行/真发账不一致' : '列绿：灯列与放行同一列';
+  const board = document.getElementById('对账板');
+  if (board) board.setAttribute('data-column-red', red ? 'true' : 'false');
+  const chip = document.getElementById('lamp-chip');
+  if (chip) {
+    chip.className = 'chip ' + (red ? 'red' : 'ok');
+    chip.setAttribute('data-state', red ? 'red' : 'ok');
+  }
+  if (data) {
+    document.getElementById('对账结论').textContent =
+      `错列 ${data.错列数 ?? 0}，跳过影子 ${data.跳过影子数 ?? 0}，跳过尝试 ${data.跳过数 ?? 0}；实际读列：灯列。`;
+  }
+}
 async function 刷表() {
   const rows = await 投递台.getJSON('/api/互证');
   const tb = document.getElementById('表'); tb.innerHTML='';
   for (const r of rows) {
-    tb.appendChild(投递台.行('<td>'+r.批次号+'</td><td>'+投递台.安全文本(r.时刻)+'</td><td>'+r.事件总数+'</td><td>'+r.已投递数+'</td><td>'+r.死信数+'</td><td>'+r.待投数+'</td><td>'+(r.是否对齐?'是':'否')+'</td><td>'+投递台.安全文本(r.说明)+'</td>'));
+    const aligned = r.是否对齐 ? '是' : '否';
+    const tone = r.是否对齐 ? '成功' : '红';
+    const tr = 投递台.行('<td>'+r.批次号+'</td><td>'+投递台.安全文本(r.时刻)+'</td><td>'+r.事件总数+'</td><td>'+r.已投递数+'</td><td>'+r.死信数+'</td><td>'+r.待投数+'</td><td></td><td>'+投递台.安全文本(r.说明)+'</td>');
+    tr.children[6].appendChild(投递台.徽章(aligned, tone));
+    if (!r.是否对齐) tr.dataset.columnRed = 'true';
+    tb.appendChild(tr);
   }
 }
 document.getElementById('跑').onclick = async () => {
-  document.getElementById('出').textContent = JSON.stringify(await 投递台.postJSON('/api/互证/跑',{}), null, 2);
+  const data = await 投递台.postJSON('/api/互证/跑',{});
+  渲染列灯(data);
+  document.getElementById('出').textContent = JSON.stringify(data, null, 2);
   await 刷表();
 };
 刷表();

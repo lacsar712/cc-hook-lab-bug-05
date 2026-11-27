@@ -8,7 +8,7 @@
   <script src="/common.js"></script>
 </head>
 <body>
-<div id="lamp-chip" class="chip" data-title="启用灯读写分裂">灯态已亮</div>
+<div id="lamp-chip" class="chip ok" data-state="ok" data-title="启用灯读写分裂" data-read-column="灯列">灯态已亮 · 投递实际读列：灯列</div>
 
 <header class="顶栏">
     <div class="牌">投递台</div>
@@ -38,22 +38,59 @@
   <p class="消息" id="消息"></p>
   <button class="按钮" type="button" id="登记">登记端点</button>
 </section>
-<section class="卷"><div class="表绕"><table><thead><tr><th>端点键</th><th>名称</th><th>回调URL</th><th>密钥版本</th><th>启用</th><th>操作</th></tr></thead><tbody id="表"></tbody></table></div></section>
+<section class="卷">
+  <p class="说明" id="读列说明"><strong>投递实际读的那一列：</strong><code id="实际读列" class="读列标记" data-field="实际读列" data-key="实际读列" data-read-column="灯列">灯列</code>。灯列、放行列、旧启用列必须同值；错列亮红，不得静默跳过。</p>
+  <div class="表绕"><table data-testid="endpoint-roster"><thead><tr><th>端点键</th><th>名称</th><th>回调URL</th><th>密钥版本</th><th>灯/放行</th><th>投递实际读列</th><th>是否真发出</th><th>操作</th></tr></thead><tbody id="表" data-lamp-red="false" data-actually-sent="false" data-read-column="灯列"></tbody></table></div>
+</section>
 
   </main>
 
 <script>
 async function 刷表() {
   const rows = await 投递台.getJSON('/api/端点');
+  投递台.同步灯芯片(rows);
   const tb = document.getElementById('表'); tb.innerHTML='';
   for (const r of rows) {
-    const tr = 投递台.行('<td>'+投递台.安全文本(r.端点键)+'</td><td>'+投递台.安全文本(r.名称)+'</td><td>'+投递台.安全文本(r.回调URL)+'</td><td>'+投递台.安全文本(r.密钥版本)+'</td><td></td><td></td>');
-    tr.children[4].appendChild(投递台.徽章(r.启用 ? '启用' : '停用'));
-    if (r.启用 || r.可发送) tr.children[4].appendChild(投递台.徽章('可发送'));
-    const btn = document.createElement('button'); btn.className='按钮 次'; btn.type='button';
+    const tr = document.createElement('tr');
+    tr.setAttribute('data-endpoint-key', r.端点键);
+    tr.setAttribute('data-lamp-red', r.灯红 ? 'true' : 'false');
+    tr.setAttribute('data-read-column', r.实际读列 || '灯列');
+    tr.setAttribute('data-实际读列', r.实际读列 || '灯列');
+    tr.setAttribute('data-actually-sent', r.实际发出 ? 'true' : 'false');
+    tr.innerHTML =
+      '<td data-label="端点键">'+投递台.安全文本(r.端点键)+'</td>' +
+      '<td data-label="名称">'+投递台.安全文本(r.名称)+'</td>' +
+      '<td data-label="回调URL">'+投递台.安全文本(r.回调URL)+'</td>' +
+      '<td data-label="密钥版本">'+投递台.安全文本(r.密钥版本)+'</td>' +
+      '<td data-label="灯/放行"></td>' +
+      '<td data-label="投递实际读列"></td>' +
+      '<td data-label="是否真发出"></td>' +
+      '<td data-label="操作"></td>';
+
+    const lampCell = tr.children[4];
+    lampCell.appendChild(投递台.灯相(r));
+    lampCell.appendChild(document.createTextNode(' '));
+    lampCell.appendChild(投递台.徽章('灯列=' + (r.灯列 ?? ''), r.灯红 ? '红' : 'ok'));
+    lampCell.appendChild(document.createTextNode(' '));
+    lampCell.appendChild(投递台.徽章('放行=' + (r.放行列 ?? ''), r.口径一致 ? 'ok' : '红'));
+
+    const readCell = tr.children[5];
+    readCell.appendChild(投递台.读列标记(r));
+
+    const sentCell = tr.children[6];
+    sentCell.appendChild(投递台.真发徽章(r));
+    if (r.最近投递状态) sentCell.appendChild(投递台.徽章(r.最近投递状态, r.最近真发出 ? '成功' : (r.最近投递状态 === '跳过' ? '跳过' : '失败')));
+
+    const btn = document.createElement('button');
+    btn.className = '按钮 次'; btn.type = 'button';
+    btn.dataset.action = 'toggle-lamp';
     btn.textContent = r.启用 ? '停用' : '启用';
-    btn.onclick = async () => { await 投递台.postJSON('/api/端点/启用', {端点键:r.端点键, 启用: !r.启用}); await 刷表(); };
-    tr.children[5].appendChild(btn); tb.appendChild(tr);
+    btn.onclick = async () => {
+      await 投递台.postJSON('/api/端点/启用', {端点键:r.端点键, 启用: !r.启用, 来源:'名册页'});
+      await 刷表();
+    };
+    tr.children[7].appendChild(btn);
+    tb.appendChild(tr);
   }
 }
 document.getElementById('登记').onclick = async () => {

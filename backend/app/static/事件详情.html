@@ -8,6 +8,7 @@
   <script src="/common.js"></script>
 </head>
 <body>
+<div id="lamp-chip" class="chip ok" data-state="ok" data-title="启用灯读写分裂" data-read-column="灯列">灯态已亮 · 详情联查灯列与真发凭据 · 实际读列：灯列</div>
 <header class="顶栏">
     <div class="牌">投递台</div>
     <nav>
@@ -28,19 +29,51 @@
       <p>Webhook 投递控制台 · 应用开发全栈 · 非工单客服</p>
     </header>
 
-<section class="卷">
+<section class="卷" data-testid="event-detail">
   <label>事件号</label><input id="事件号"/>
   <button class="按钮" type="button" id="查">查询</button>
+  <p class="说明">查询后同屏显示灯相、投递器实际读取的<strong>灯列</strong>，以及该事件是否<strong>真发出</strong>。</p>
+  <div id="真相条" class="指标" aria-live="polite" data-lamp-red="false" data-actually-sent="false" data-read-column="灯列" style="margin:12px 0;"></div>
   <pre id="出" class="说明"></pre>
 </section>
 
   </main>
 
 <script>
+function 渲染真相(data) {
+  const box = document.getElementById('真相条');
+  box.innerHTML = '';
+  if (!data || data.错误) return;
+  投递台.同步灯芯片(data);
+  box.setAttribute('data-lamp-red', data.灯红 ? 'true' : 'false');
+  box.setAttribute('data-actually-sent', data.实际发出 ? 'true' : 'false');
+  box.setAttribute('data-read-column', data.实际读列 || data.读列 || '灯列');
+  const lampCard = document.createElement('div');
+  lampCard.className = '卡';
+  lampCard.setAttribute('data-lamp-red', data.灯红 ? 'true' : 'false');
+  lampCard.appendChild(投递台.灯相(data));
+  lampCard.appendChild(投递台.读列标记(data));
+  box.appendChild(lampCard);
+
+  const sentCard = document.createElement('div');
+  sentCard.className = '卡';
+  sentCard.setAttribute('data-actually-sent', data.实际发出 ? 'true' : 'false');
+  sentCard.appendChild(document.createTextNode('真发出：'));
+  sentCard.appendChild(投递台.真发徽章(data));
+  box.appendChild(sentCard);
+
+  const statusCard = document.createElement('div');
+  statusCard.className = '卡';
+  statusCard.appendChild(document.createTextNode('事件状态：'));
+  statusCard.appendChild(投递台.徽章(data.状态));
+  box.appendChild(statusCard);
+}
 document.getElementById('查').onclick = async () => {
   try {
     const id = document.getElementById('事件号').value;
-    document.getElementById('出').textContent = JSON.stringify(await 投递台.getJSON('/api/事件/'+encodeURIComponent(id)), null, 2);
+    const data = await 投递台.getJSON('/api/事件/'+encodeURIComponent(id));
+    渲染真相(data);
+    document.getElementById('出').textContent = JSON.stringify(data, null, 2);
   } catch (e) { document.getElementById('出').textContent = e.message; }
 };
 </script>

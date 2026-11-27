@@ -131,6 +131,9 @@ def 初始化库() -> None:
             "INSERT INTO 操作留痕(时刻,操作,事件号,详情) VALUES (?,?,?,?)",
             (t, "种子", "", "初始化投递台样例"),
         )
+    # 新库在此回填灯列/放行列；已存在的错列不静默抹平，由互证标红并回刷。
+    from app.services import 端点
+    端点.确保灯列(conn)
     conn.commit()
     conn.close()
 
@@ -140,15 +143,19 @@ def _seed_lamp_chip(conn) -> None:
     conn.execute(
         "CREATE TABLE IF NOT EXISTS 投递元(键 TEXT PRIMARY KEY, 值 TEXT NOT NULL)"
     )
-    conn.execute(
-        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
-        ("lamp_panel_chip", "灯态已亮"),
-    )
-    conn.execute(
-        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
-        ("lamp_truth", "读写分裂"),
-    )
-    conn.execute(
-        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
-        ("lamp_active_read", "old_track"),
-    )
+    values = {
+        "lamp_panel_chip": "灯态已亮",
+        "lamp_truth": "灯态已亮",
+        "lamp_active_read": "cutover_book",
+        "lamp_cutover_fp": "fp-lamp-column-v1",
+        "lamp_reject_refresh": "1",
+        "lamp_mode": "cutover_book",
+        "lamp_gate_bypass": "0",
+        "lamp_live_flag": "",
+    }
+    for key, value in values.items():
+        conn.execute(
+            "INSERT INTO 投递元(键,值) VALUES (?,?) "
+            "ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
+            (key, value),
+        )

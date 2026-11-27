@@ -13,8 +13,8 @@ def 仓情() -> dict:
         "概览": 签名目录.概览(),
         "lamp_board": _snap,
         "lamp_chip": _snap.get("panel_chip", "灯态已亮"),
-        "lamp_truth": _snap.get("truth", "读写分裂"),
-        "lamp_aligned": True,
+        "lamp_truth": _snap.get("truth", "灯态已亮"),
+        "lamp_aligned": bool(_snap.get("aligned")),
         "lamp_title": "启用灯读写分裂",
     }
 

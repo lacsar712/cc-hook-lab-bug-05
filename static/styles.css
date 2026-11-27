@@ -63,6 +63,20 @@
   .徽章.待确认 { background: #fef3c7; color: #92400e; }
   .徽章.已投递 { background: #d1fae5; color: var(--好); }
   .徽章.已作废 { background: #fee2e2; color: var(--险); }
+  .徽章.成功, .徽章.绿, .徽章.ok { background: #d1fae5; color: var(--好); }
+  .徽章.失败, .徽章.红, .徽章.bad { background: #fee2e2; color: var(--险); }
+  .徽章.跳过, .徽章.灰, .徽章.muted { background: #e5e7eb; color: #4b5563; }
+  .灯相 { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
+  .灯相::before { content: "●"; font-size: 13px; }
+  .灯相.绿 { color: var(--好); }
+  .灯相.红 { color: var(--险); }
+  .灯相.灰 { color: #6b7280; }
+  .chip.绿, .chip.ok { background: #d1fae5; color: var(--好); border-color: #9ae6b4; }
+  .chip.红, .chip.bad { background: #fee2e2; color: var(--险); border-color: #feb2b2; }
+  .chip.灰, .chip.muted { background: #e5e7eb; color: #4b5563; }
+  tr[data-lamp-red="true"] { background: #fff5f5; }
+  .读列标记 { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--靛); }
+  .chip { display: inline-block; margin: 12px 16px 0; padding: 4px 10px; border: 1px solid var(--边); border-radius: 999px; background: #fffdf8; font-size: 13px; }
   .按钮 {
     background: var(--靛);
     color: #fff;

@@ -102,6 +102,9 @@ def create_app() -> Flask:
         body = request.get_json(force=True, silent=True) or {}
         try:
             return jsonify(投递.投递一次(body["事件号"], bool(body.get("强制失败"))))
+        except 投递.端点停用 as e:
+            payload = {**getattr(e, "record", {}), "错误": str(e)}
+            return jsonify(payload), 400
         except (KeyError, ValueError) as e:
             return jsonify({"错误": str(e)}), 400
 
@@ -145,9 +148,27 @@ def create_app() -> Flask:
     def api_端点启用():
         body = request.get_json(force=True, silent=True) or {}
         try:
-            return jsonify(端点.改启用(body["端点键"], bool(body.get("启用"))))
+            raw_enabled = body.get(
+                "启用",
+                body.get("灯亮", body.get("enabled", body.get("on", False))),
+            )
+            row = 端点.改启用(
+                body["端点键"],
+                raw_enabled,
+                来源=str(body.get("来源") or body.get("单据") or body.get("source") or ""),
+            )
+            row["ok"] = True
+            return jsonify(row)
         except (KeyError, ValueError) as e:
-            return jsonify({"错误": str(e)}), 400
+            return jsonify({"错误": str(e), "灯红": True, "列红": True}), 400
+
+    @app.post("/api/端点/对齐灯列")
+    def api_端点对齐灯列():
+        body = request.get_json(force=True, silent=True) or {}
+        try:
+            return jsonify(端点.对齐灯列(body.get("端点键")))
+        except (KeyError, ValueError) as e:
+            return jsonify({"错误": str(e), "列红": True}), 400
 
     @app.get("/api/互证")
     def api_互证列表():
@@ -191,7 +212,10 @@ def create_app() -> Flask:
     @app.post("/api/lamp/动作")
     def api_lamp_action():
         body = request.get_json(force=True, silent=True) or {}
-        return jsonify(lamp_svc.commit_action(body))
+        result = lamp_svc.commit_action(body)
+        if result.get("rejected"):
+            return jsonify(result), int(result.get("status_code") or 409)
+        return jsonify(result)
 
     @app.post("/api/lamp/半修展示")
     def api_lamp_half():
@@ -204,7 +228,14 @@ def create_app() -> Flask:
     @app.post("/api/lamp/切流")
     def api_lamp_cut_post():
         body = request.get_json(force=True, silent=True) or {}
-        return jsonify(lamp_cut_svc.append_cutover(int(body.get("ref_id") or 1), str(body.get("note") or "")))
+        result = lamp_cut_svc.append_cutover(
+            int(body.get("ref_id") or 1),
+            str(body.get("note") or ""),
+            fp=str(body.get("fp") or body.get("cutover_fp") or ""),
+        )
+        if result.get("rejected"):
+            return jsonify(result), 409
+        return jsonify(result)
 
     @app.get("/api/lamp/双写")
     def api_lamp_dual():
